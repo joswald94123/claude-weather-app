@@ -79,3 +79,23 @@ jobs:
             || gh pr edit "$branch" \
               --title "Refresh FAA NASR fallback cycles" \
               --body "Automated current/preview FAA NASR refresh. The full Python suite passed before this pull request was updated."
+
+      # The full suite already passed above, so land the refresh on main
+      # without manual review. Merges made with GITHUB_TOKEN do not trigger
+      # push workflows, so this does not re-run CI on main.
+      - name: Merge refresh pull request
+        if: steps.rebuild.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          branch="automation/faa-nasr-refresh"
+          for attempt in 1 2 3 4 5 6; do
+            if gh pr merge "$branch" --merge --delete-branch; then
+              exit 0
+            fi
+            echo "Merge attempt $attempt failed; retrying in 20 seconds."
+            sleep 20
+          done
+          echo "Could not merge the refresh pull request."
+          exit 1
